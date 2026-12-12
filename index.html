@@ -272,13 +272,19 @@ function emptyData() {
   };
 }
 function emptyStrava() {
-  return { clientId: "", clientSecret: "", accessToken: "", refreshToken: "", expiresAt: 0, athlete: "", lastSync: 0, ignored: [] };
+  return { accessToken: "", refreshToken: "", expiresAt: 0, athlete: "", lastSync: 0, ignored: [] };
 }
 
 function load() {
   try {
     const s = localStorage.getItem(KEY);
-    if (s) { const d = JSON.parse(s); if (!d.strava) d.strava = emptyStrava(); return d; }
+    if (s) {
+      const d = JSON.parse(s);
+      if (!d.strava) d.strava = emptyStrava();
+      // 以前の版で保存していた Client ID / Client Secret は、もう使わないので消す
+      delete d.strava.clientId; delete d.strava.clientSecret;
+      return d;
+    }
   } catch (e) {}
   return emptyData();
 }
@@ -714,11 +720,13 @@ function resetAll() {
 
 /* =========================================================
    Strava 連携
-   ・Client ID / Client Secret は、このブラウザの中だけに保存されます
-     （GitHub に公開されるこのファイルには書き込みません）
+   ・Client Secret（合言葉）は GAS（Google Apps Script）の「金庫」に預けてあり、
+     このファイルには入っていません。
+   ・VAULT_URL には、金庫（GAS のウェブアプリ）のアドレスを入れます。
    ・Strava は 2027年6月ごろ API のアドレスを変える予定です。
      そのときは下の STRAVA_API を新しいアドレスに書き換えてください。
    ========================================================= */
+const VAULT_URL = "https://script.google.com/macros/s/AKfycbxNG5qSWSKWsM-hzx5dPIQMW23eWu7OhRQtuOYwX3h2Bdwq5hoC65tVhnqCi09bwQmu/exec";
 const STRAVA_API = "https://www.strava.com/api/v3";
 const STRAVA_OAUTH = "https://www.strava.com/oauth";
 let syncing = false;
@@ -734,18 +742,13 @@ function fmtDateTime(ms) {
 
 function stravaCard() {
   const s = state.strava;
-  const configured = s.clientId && s.clientSecret;
   const connected = !!s.refreshToken;
   let body;
   if (isFile()) {
-    body = `<div class="sub">Strava連携は、GitHub Pagesで公開したアプリから使えます（パソコンでファイルを直接開いているときは使えません）。</div>`;
-  } else if (!configured) {
-    body = `<div class="sub">Stravaの「APIアプリ」の番号を設定すると、Stravaのランニング記録を自動で取り込めます。</div>
-      <button class="btn strava" onclick="stravaSettings()">連携の設定をする</button>`;
+    body = `<div class="sub">Strava連携は、公開したアプリ（github.io のアドレス）から使えます。</div>`;
   } else if (!connected) {
-    body = `<div class="sub">設定は完了しています。下のボタンを押すとStravaの画面に移動するので、「許可する」を押してください。</div>
-      <button class="btn strava" onclick="stravaConnect()">Stravaと接続する</button>
-      <div class="btn-row"><button class="edit-btn" onclick="stravaSettings()">番号を変更する</button></div>`;
+    body = `<div class="sub">ボタンを押すとStravaの画面に移動します。「許可する」を押すと、ランニングの記録が自動で取り込まれます。</div>
+      <button class="btn strava" onclick="stravaConnect()">Stravaと接続する</button>`;
   } else {
     body = `<div class="row">接続中：<b>${esc(s.athlete || "Stravaアカウント")}</b></div>
       <div class="sub">最後に同期：${s.lastSync ? fmtDateTime(s.lastSync) : "まだ同期していません"}</div>
@@ -759,32 +762,38 @@ function stravaCard() {
   </div>`;
 }
 
-function stravaSettings() {
-  const s = state.strava;
-  openSheet("Strava連携の設定", `
-    <div class="note">
-      Stravaの「My API Application」の画面にある番号を貼り付けてください。<br>
-      その画面の <b>Authorization Callback Domain</b> には、次の文字を入れておいてください：<br>
-      <b>${esc(location.hostname)}</b>
-    </div>
-    <div class="field"><label>Client ID（数字）</label><input id="fCid" value="${esc(s.clientId)}" inputmode="numeric" autocomplete="off"></div>
-    <div class="field"><label>Client Secret（英数字の長い文字）</label><input id="fSec" type="password" value="${esc(s.clientSecret)}" autocomplete="off"></div>
-    <div class="note">この番号は、このブラウザの中だけに保存されます。GitHubには公開されません。</div>`, () => {
-    const cid = val("fCid"), sec = val("fSec");
-    if (!/^\d+$/.test(cid)) return "Client ID は数字だけを入れてください";
-    if (sec.length < 20) return "Client Secret が短すぎます。もう一度コピーしてください";
-    if (cid !== s.clientId || sec !== s.clientSecret) { s.accessToken = ""; s.refreshToken = ""; s.expiresAt = 0; }
-    s.clientId = cid; s.clientSecret = sec;
-    stravaMsg = "";
-  });
+// 金庫（GAS）とやりとりする
+// GAS は HTTP の状態番号を返せないので、中身の status を見て判断する
+async function vault(path, body) {
+  const r = body
+    ? await fetch(VAULT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
+    : await fetch(VAULT_URL + "?action=config");
+  if (!r.ok) throw new Error("network");
+  const j = await r.json();
+  if (j.status === 500) throw new Error("not_configured");
+  if (j.status !== 200) throw new Error("token");
+  return path === "/config" ? j : j.data;
 }
 
-function stravaConnect() {
-  const s = state.strava;
+function vaultErrorMsg(e) {
+  if (e.message === "forbidden") return "金庫がこのアプリのアドレスを受け付けていません（アプリの持ち主に伝えてください）。";
+  if (e.message === "not_configured") return "金庫の設定がまだ終わっていません（アプリの持ち主に伝えてください）。";
+  return "";
+}
+
+async function stravaConnect() {
+  stravaMsg = "Stravaに移動しています…"; render();
+  let clientId;
+  try {
+    clientId = (await vault("/config")).client_id;
+  } catch (e) {
+    stravaMsg = vaultErrorMsg(e) || "接続の準備ができませんでした。インターネットにつながっているか確認してください。";
+    render(); return;
+  }
   const st = uid();
   try { sessionStorage.setItem("strava-state", st); } catch (e) {}
   const q = new URLSearchParams({
-    client_id: s.clientId,
+    client_id: clientId,
     response_type: "code",
     redirect_uri: redirectUri(),
     approval_prompt: "auto",
@@ -809,19 +818,13 @@ async function handleStravaReturn() {
   }
   const s = state.strava;
   try {
-    const r = await fetch(`${STRAVA_OAUTH}/token`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ client_id: s.clientId, client_secret: s.clientSecret, code: q.get("code"), grant_type: "authorization_code" }),
-    });
-    if (!r.ok) throw new Error("token");
-    const j = await r.json();
+    const j = await vault("/token", { code: q.get("code") });
     s.accessToken = j.access_token; s.refreshToken = j.refresh_token; s.expiresAt = j.expires_at;
     s.athlete = j.athlete ? `${j.athlete.firstname || ""} ${j.athlete.lastname || ""}`.trim() : "";
     save();
     stravaMsg = "Stravaと接続しました！";
   } catch (e) {
-    stravaMsg = "接続できませんでした。Client ID と Client Secret が正しいか確認してください。";
+    stravaMsg = vaultErrorMsg(e) || "接続できませんでした。アプリの持ち主が、Stravaで接続できる人数を増やしているか確認してください。";
   }
   return true;
 }
@@ -829,13 +832,7 @@ async function handleStravaReturn() {
 async function stravaToken() {
   const s = state.strava;
   if (s.accessToken && s.expiresAt * 1000 > Date.now() + 60000) return s.accessToken;
-  const r = await fetch(`${STRAVA_OAUTH}/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: s.clientId, client_secret: s.clientSecret, grant_type: "refresh_token", refresh_token: s.refreshToken }),
-  });
-  if (!r.ok) throw new Error("token");
-  const j = await r.json();
+  const j = await vault("/token", { refresh_token: s.refreshToken });
   s.accessToken = j.access_token; s.refreshToken = j.refresh_token; s.expiresAt = j.expires_at;
   save();
   return s.accessToken;
@@ -883,7 +880,8 @@ async function stravaSync() {
     save();
     stravaMsg = added ? `${added}件のランニングを取り込みました！` : "新しいランニングはありませんでした。";
   } catch (e) {
-    if (e.message === "rate") stravaMsg = "Stravaへのアクセスが多すぎます。15分ほど待ってからもう一度お試しください。";
+    if (vaultErrorMsg(e)) stravaMsg = vaultErrorMsg(e);
+    else if (e.message === "rate") stravaMsg = "Stravaへのアクセスが多すぎます。15分ほど待ってからもう一度お試しください。";
     else if (e.message === "token") {
       s.accessToken = ""; s.refreshToken = ""; save();
       stravaMsg = "Stravaとの接続が切れました。もう一度「Stravaと接続する」を押してください。";
