@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d131c">
+<title>ランナーズノート</title>
+<style>
+  :root {
+    --bg: #0d131c;
+    --card: #171f2b;
+    --card2: #1e2836;
+    --line: #283242;
+    --text: #eef2f7;
+    --sub: #8d99aa;
+    --accent: #ff6b1a;
+    --accent2: #ff8f4a;
+    --green: #3ecf6e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  .app { max-width: 480px; margin: 0 auto; padding: 16px 16px calc(96px + env(safe-area-inset-bottom)); }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 8px 2px 16px; }
+  .top.center { justify-content: center; }
+  h1 { font-size: 20px; font-weight: 700; }
+  .sub { color: var(--sub); font-size: 13px; margin-top: 2px; }
+  .avatar {
+    width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid var(--line);
+    background: var(--card2); font-size: 20px; cursor: pointer;
+  }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .card h2 { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .grow { flex: 1; }
+  .link { cursor: pointer; }
+  .chev { color: var(--sub); font-size: 18px; }
+  .ico { color: var(--accent); width: 18px; height: 18px; flex: none; }
+  .row { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 4px 0; }
+  .muted { color: var(--sub); }
+
+  .edit-btn {
+    background: var(--card2); border: 1px solid var(--line); border-radius: 999px;
+    padding: 4px 12px; font-size: 12px; color: var(--sub); cursor: pointer;
+  }
+
+  /* 次の大会カード */
+  .hero {
+    background: linear-gradient(165deg, #43200c 0%, #24160f 50%, #171f2b 100%);
+    border: 1.5px solid var(--accent); text-align: center; padding: 20px 16px 0; overflow: hidden; cursor: pointer;
+  }
+  .hero .label { color: var(--accent2); font-size: 13px; font-weight: 700; }
+  .hero .name { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .hero .days { font-size: 68px; font-weight: 800; line-height: 1.1; margin-top: 6px; letter-spacing: -1px; }
+  .hero .until { font-size: 14px; }
+  .hero .foot { background: rgba(255,255,255,.05); margin: 18px -16px 0; padding: 12px 16px; text-align: left; }
+
+  .goal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .goal-grid .k { font-size: 11px; color: var(--sub); }
+  .goal-grid .v { font-size: 17px; font-weight: 700; margin-top: 2px; }
+  .good { color: var(--green); }
+
+  .bar { height: 8px; background: var(--card2); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+  .bar > div { height: 100%; background: var(--accent); border-radius: 999px; transition: width .3s; }
+
+  /* 月間リング */
+  .ring-wrap { display: flex; align-items: center; gap: 20px; }
+  .ring-big { font-size: 38px; font-weight: 800; }
+  .ring-big small { font-size: 20px; font-weight: 700; }
+  .ring-foot { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; text-align: center; font-size: 13px; color: var(--sub); }
+
+  .chart { width: 100%; height: auto; display: block; }
+  .chart text { fill: var(--sub); font-size: 10px; }
+
+  /* リスト */
+  .list-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .list-item:first-of-type { border-top: none; }
+  .list-item .grow { flex: 1; min-width: 0; }
+  .del { background: none; border: none; color: var(--sub); font-size: 18px; cursor: pointer; padding: 0 4px; }
+
+  .check { display: flex; align-items: center; gap: 12px; padding: 9px 0; font-size: 14px; cursor: pointer; }
+  .box {
+    width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--sub); flex: none;
+    display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff;
+  }
+  .check.done .box { background: var(--green); border-color: var(--green); }
+  .check.done .txt { color: var(--sub); text-decoration: line-through; }
+  .check .grow { flex: 1; }
+  .add-row { display: flex; gap: 8px; margin-top: 10px; }
+  .add-row input { flex: 1; }
+
+  .pb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pb { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
+  .pb .k { font-size: 12px; color: var(--sub); }
+  .pb .v { font-size: 20px; font-weight: 800; margin-top: 2px; }
+  .tag { display: inline-block; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+  .rec-name { font-size: 16px; font-weight: 700; margin-top: 6px; }
+  .rec-row { display: flex; justify-content: space-between; font-size: 13px; margin-top: 6px; }
+
+  .btn {
+    display: block; width: 100%; padding: 13px; border: none; border-radius: 12px;
+    background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; cursor: pointer;
+  }
+  .btn.ghost { background: var(--card2); color: var(--sub); border: 1px solid var(--line); font-weight: 500; }
+  .btn-sm { padding: 0 16px; border: none; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
+
+  input, select {
+    background: var(--card2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 11px 12px; font-size: 16px; width: 100%; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input[type="date"] { color-scheme: dark; }
+
+  .section-title { font-size: 15px; font-weight: 700; margin: 8px 2px 10px; display: flex; align-items: center; gap: 8px; }
+
+  /* 下のタブ */
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+    background: rgba(13, 19, 28, .94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav .inner { max-width: 480px; margin: 0 auto; display: flex; }
+  nav button {
+    flex: 1; background: none; border: none; padding: 10px 0 8px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--sub);
+  }
+  nav button svg { width: 24px; height: 24px; }
+  nav button.active { color: var(--accent); }
+
+  /* 入力シート */
+  .sheet { position: fixed; inset: 0; z-index: 20; display: none; }
+  .sheet.open { display: block; }
+  .sheet .shade { position: absolute; inset: 0; background: rgba(0,0,0,.6); }
+  .sheet .panel {
+    position: absolute; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto;
+    background: var(--card); border-radius: 20px 20px 0 0; border: 1px solid var(--line);
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); max-height: 90vh; overflow-y: auto;
+  }
+  .sheet h3 { font-size: 17px; margin-bottom: 14px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: var(--sub); margin-bottom: 5px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .err { color: #ff6b6b; font-size: 13px; min-height: 18px; margin-bottom: 8px; }
+  .sheet .btns { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+  .btn.strava { background: #fc4c02; margin-top: 12px; }
+  .btn:disabled { opacity: .6; cursor: default; }
+  .badge-strava { display: inline-block; background: #fc4c02; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-left: 6px; vertical-align: 1px; }
+  .note { background: var(--card2); border-radius: 10px; padding: 10px 12px; font-size: 12px; color: var(--sub); line-height: 1.7; margin-bottom: 12px; }
+  .note b { color: var(--text); user-select: all; }
+  .msg { margin-top: 10px; font-size: 13px; color: var(--accent2); }
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .empty { color: var(--sub); font-size: 13px; text-align: center; padding: 12px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <section id="home" class="view active"></section>
+  <section id="train" class="view"></section>
+  <section id="race" class="view"></section>
+  <section id="check" class="view"></section>
+  <section id="records" class="view"></section>
+</div>
+
+<nav><div class="inner" id="nav"></div></nav>
+
+<div class="sheet" id="sheet">
+  <div class="shade" onclick="closeSheet()"></div>
+  <div class="panel">
+    <h3 id="sheetTitle"></h3>
+    <div id="sheetBody"></div>
+    <div class="err" id="sheetErr"></div>
+    <div class="btns">
+      <button class="btn ghost" onclick="closeSheet()">キャンセル</button>
+      <button class="btn" id="sheetSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   ランナーズノート
+   データはこのブラウザの中（localStorage）に保存されます。
+   ========================================================= */
+
+const KEY = "runners-note-v1";
+
+/* ---------- アイコン ---------- */
+const I = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
+  train: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg>',
+  clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 13l2 2 4-4"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6"/></svg>',
+  cal: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  pin: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+  clock: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  timer: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4M10 2h4"/></svg>',
+  target: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>',
+  bag: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>',
+  chart: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  line: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/></svg>',
+  shoe: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18v-2c0-1.5-1-2.5-3-3l-4-1-2-4H6L3 13z"/></svg>',
+  medal: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="15" r="6"/><path d="M8 3l2 6M16 3l-2 6"/></svg>',
+};
+
+const TABS = [
+  { id: "home", label: "ホーム", icon: I.home },
+  { id: "train", label: "練習", icon: I.train },
+  { id: "race", label: "大会", icon: I.flag },
+  { id: "check", label: "持ち物", icon: I.clip },
+  { id: "records", label: "記録", icon: I.trophy },
+];
+
+/* ---------- 便利な関数 ---------- */
+const $ = (s) => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toDate = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const today0 = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; };
+const WD = ["日", "月", "火", "水", "木", "金", "土"];
+const jpDate = (s) => { if (!s) return "未設定"; const d = toDate(s); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`; };
+const daysUntil = (s) => Math.round((toDate(s) - today0()) / 86400000);
+
+// "3:55:00" や "45:30" を秒に変換（読めないときは null）
+function parseTime(str) {
+  if (!str) return null;
+  const p = String(str).trim().replace(/：/g, ":").split(":").map(Number);
+  if (p.some((n) => isNaN(n) || n < 0)) return null;
+  if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+  if (p.length === 2) return p[0] * 60 + p[1];
+  return null;
+}
+function fmtTime(sec) {
+  sec = Math.round(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+function fmtPace(secPerKm) {
+  if (!secPerKm || !isFinite(secPerKm)) return "-";
+  const t = Math.round(secPerKm);
+  return `${Math.floor(t / 60)}'${pad(t % 60)}"/km`;
+}
+function distLabel(km) {
+  if (Math.abs(km - 42.195) < 0.01) return "フル";
+  if (Math.abs(km - 21.0975) < 0.01) return "ハーフ";
+  if (km === 10) return "10K";
+  if (km === 5) return "5K";
+  return `${km} km`;
+}
+
+/* ---------- データ ---------- */
+function emptyData() {
+  return {
+    name: "ランナー",
+    goalKm: 150,
+    race: { name: "", date: "", place: "", gather: "", start: "", dist: 42.195, goal: "", condition: "" },
+    checklist: [],
+    runs: [],
+    records: [],
+    strava: emptyStrava(),
+  };
+}
+function emptyStrava() {
+  return { clientId: "", clientSecret: "", accessToken: "", refreshToken: "", expiresAt: 0, athlete: "", lastSync: 0, ignored: [] };
+}
+
+function load() {
+  try {
+    const s = localStorage.getItem(KEY);
+    if (s) { const d = JSON.parse(s); if (!d.strava) d.strava = emptyStrava(); return d; }
+  } catch (e) {}
+  return emptyData();
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+}
+let state = load();
+
+/* ---------- 画面の切り替え ---------- */
+let current = "home";
+function go(tab) {
+  current = tab;
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === tab));
+  renderNav();
+  window.scrollTo(0, 0);
+}
+function renderNav() {
+  $("#nav").innerHTML = TABS.map((t) =>
+    `<button class="${t.id === current ? "active" : ""}" onclick="go('${t.id}')">${t.icon}<span>${t.label}</span></button>`
+  ).join("");
+}
+
+/* ---------- グラフ ---------- */
+function ring(pct) {
+  const r = 46, c = 2 * Math.PI * r, p = Math.min(pct, 1);
+  return `<svg width="116" height="116" viewBox="0 0 116 116">
+    <circle cx="58" cy="58" r="${r}" fill="none" stroke="#2a3443" stroke-width="13"/>
+    <circle cx="58" cy="58" r="${r}" fill="none" stroke="var(--accent)" stroke-width="13" stroke-linecap="round"
+      stroke-dasharray="${c * p} ${c}" transform="rotate(-90 58 58)"/>
+  </svg>`;
+}
+
+function barChart(vals, labels, target) {
+  const W = 320, H = 160, pl = 28, pr = 34, pt = 10, pb = 22;
+  const iw = W - pl - pr, ih = H - pt - pb;
+  const top = Math.max(10, Math.ceil(Math.max(target * 1.3, ...vals) / 20) * 20);
+  const y = (v) => pt + ih - (v / top) * ih;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = (top / 4) * i;
+    s += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="#283242"/>`;
+    s += `<text x="${pl - 6}" y="${y(v) + 3}" text-anchor="end">${Math.round(v)}</text>`;
+  }
+  const slot = iw / vals.length, bw = slot * 0.56;
+  vals.forEach((v, i) => {
+    const x = pl + slot * i + (slot - bw) / 2;
+    if (v > 0) s += `<rect x="${x}" y="${y(v)}" width="${bw}" height="${pt + ih - y(v)}" rx="3" fill="var(--accent)"/>`;
+    s += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${labels[i]}</text>`;
+  });
+  if (target > 0) {
+    s += `<line x1="${pl}" x2="${W - pr}" y1="${y(target)}" y2="${y(target)}" stroke="var(--green)" stroke-dasharray="4 4"/>`;
+    s += `<text x="${W - pr + 4}" y="${y(target) + 3}" style="fill:var(--green)">目標</text>`;
+  }
+  return s + "</svg>";
+}
+
+function paceChart(runs, goalPace) {
+  if (runs.length < 2) return `<div class="empty">練習を2回以上記録すると、ペースのグラフが表示されます</div>`;
+  const W = 320, H = 150, pl = 44, pr = 10, pt = 12, pb = 22;
+  const iw = W - pl - pr, ih = H - pt - pb;
+  const paces = runs.map((r) => r.sec / r.km);
+  const all = goalPace ? [...paces, goalPace] : paces;
+  let lo = Math.min(...all) - 10, hi = Math.max(...all) + 10;
+  // 上に行くほど速い（1kmあたりの秒数が少ない）
+  const y = (p) => pt + ((p - lo) / (hi - lo)) * ih;
+  const x = (i) => pl + (runs.length === 1 ? iw / 2 : (iw / (runs.length - 1)) * i);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}">`;
+  [lo, (lo + hi) / 2, hi].forEach((p) => {
+    s += `<line x1="${pl}" x2="${W - pr}" y1="${y(p)}" y2="${y(p)}" stroke="#283242"/>`;
+    s += `<text x="${pl - 6}" y="${y(p) + 3}" text-anchor="end">${fmtPace(p).replace("/km", "")}</text>`;
+  });
+  if (goalPace) s += `<line x1="${pl}" x2="${W - pr}" y1="${y(goalPace)}" y2="${y(goalPace)}" stroke="var(--green)" stroke-dasharray="4 4"/>`;
+  const pts = paces.map((p, i) => `${x(i)},${y(p)}`).join(" ");
+  s += `<polygon points="${x(0)},${pt + ih} ${pts} ${x(paces.length - 1)},${pt + ih}" fill="var(--accent)" opacity=".12"/>`;
+  s += `<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  paces.forEach((p, i) => {
+    s += `<circle cx="${x(i)}" cy="${y(p)}" r="3.5" fill="var(--accent)"/>`;
+    const d = toDate(runs[i].date);
+    s += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${d.getMonth() + 1}/${d.getDate()}</text>`;
+  });
+  return s + "</svg>";
+}
+
+/* ---------- ホーム ---------- */
+function renderHome() {
+  const r = state.race;
+  const days = r.date ? daysUntil(r.date) : null;
+  const done = state.checklist.filter((c) => c.done).length, total = state.checklist.length;
+  const goalSec = parseTime(r.goal);
+  const pace = goalSec && r.dist ? goalSec / r.dist : 0;
+  let big = "-", until = "大会の日付を設定してください";
+  if (days !== null) {
+    if (days > 0) { big = days; until = `大会まであと ${days} 日`; }
+    else if (days === 0) { big = "当日"; until = "今日が大会です。がんばって！"; }
+    else { big = "終了"; until = "おつかれさまでした！次の大会を登録しましょう"; }
+  }
+  const t = today0();
+  const monthKm = sumKm(state.runs.filter((x) => toDate(x.date).getMonth() === t.getMonth() && toDate(x.date).getFullYear() === t.getFullYear()));
+
+  $("#home").innerHTML = `
+    <div class="top">
+      <div><h1>こんにちは、${esc(state.name)}！</h1><div class="sub">${r.name ? "大きな大会が待っています" : "まずは次の大会を登録しましょう"}</div></div>
+      <button class="avatar" onclick="editName()" title="名前を変える">🏃</button>
+    </div>
+
+    <div class="card hero" onclick="${r.name ? "go('race')" : "editRace()"}">
+      <div class="label">次の大会</div>
+      <div class="name">${esc(r.name || "タップして大会を登録")}</div>
+      <div class="days">${big}</div>
+      <div class="until">${until}</div>
+      <div class="foot">
+        <div class="row">${I.cal}${jpDate(r.date)}</div>
+        <div class="row">${I.pin}開催場所: ${esc(r.place || "未設定")}</div>
+      </div>
+    </div>
+
+    <div class="card link" onclick="go('race')">
+      <h2>${I.cal}<span class="grow">当日のスケジュール</span><span class="chev">›</span></h2>
+      <div class="row" style="gap:20px">
+        <span class="row">${I.clock}集合時間: ${esc(r.gather || "-")}</span>
+        <span class="row">${I.timer}出走時間: ${esc(r.start || "-")}</span>
+      </div>
+    </div>
+
+    <div class="card link" onclick="editRace()">
+      <h2>${I.target}<span class="grow">大会の目標</span><span class="chev">›</span></h2>
+      <div class="goal-grid">
+        <div><div class="k">目標完走タイム</div><div class="v">${goalSec ? fmtTime(goalSec) : "-"}</div></div>
+        <div><div class="k">目標ペース</div><div class="v">${fmtPace(pace)}</div></div>
+        <div><div class="k">状態</div><div class="v good">${esc(r.condition || "-")}</div></div>
+      </div>
+    </div>
+
+    <div class="card link" onclick="go('train')">
+      <h2>${I.chart}<span class="grow">今月の走行距離</span><span class="chev">›</span></h2>
+      <div style="font-size:14px">${monthKm.toFixed(1)} / ${state.goalKm} km</div>
+      <div class="bar"><div style="width:${Math.min(100, (monthKm / state.goalKm) * 100)}%"></div></div>
+    </div>
+
+    <div class="card link" onclick="go('check')">
+      <h2>${I.bag}<span class="grow">持ち物チェック</span><span class="chev">›</span></h2>
+      <div style="font-size:14px">${done} / ${total} 項目完了</div>
+      <div class="bar"><div style="width:${total ? (done / total) * 100 : 0}%"></div></div>
+    </div>
+
+    <button class="btn" onclick="addRun()">＋ 今日の練習を記録する</button>
+  `;
+}
+
+/* ---------- 練習 ---------- */
+const sumKm = (arr) => arr.reduce((a, x) => a + Number(x.km), 0);
+
+function renderTrain() {
+  const t = today0();
+  const y = t.getFullYear(), m = t.getMonth();
+  const monthRuns = state.runs.filter((x) => { const d = toDate(x.date); return d.getFullYear() === y && d.getMonth() === m; });
+  const km = sumKm(monthRuns);
+  const goal = state.goalKm;
+  const dim = new Date(y, m + 1, 0).getDate();
+  const left = dim - t.getDate();
+
+  // 今週（月〜日）
+  const mon = new Date(t); mon.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+  const week = [], labels = ["月", "火", "水", "木", "金", "土", "日"];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(mon); d.setDate(mon.getDate() + i);
+    week.push(sumKm(state.runs.filter((x) => x.date === ymd(d))));
+  }
+  const weekTotal = week.reduce((a, b) => a + b, 0);
+  const dayTarget = goal / dim;
+
+  const sorted = [...state.runs].sort((a, b) => a.date.localeCompare(b.date));
+  const last7 = sorted.slice(-7);
+  const avgPace = last7.length ? last7.reduce((a, r) => a + r.sec, 0) / sumKm(last7) : 0;
+  const goalSec = parseTime(state.race.goal);
+  const goalPace = goalSec && state.race.dist ? goalSec / state.race.dist : 0;
+
+  const recent = [...state.runs].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15);
+
+  $("#train").innerHTML = `
+    <div class="top center"><h1>月間走行 - ${y}年${m + 1}月</h1></div>
+    ${stravaCard()}
+
+    <div class="card">
+      <div class="ring-wrap">
+        ${ring(goal ? km / goal : 0)}
+        <div>
+          <div class="ring-big">${km.toFixed(1)} <small>km</small></div>
+          <div class="sub">目標 ${goal} km（達成率 ${goal ? Math.round((km / goal) * 100) : 0}%）</div>
+          <button class="edit-btn" style="margin-top:8px" onclick="editGoal()">目標を変える</button>
+        </div>
+      </div>
+      <div class="ring-foot">残り: ${Math.max(0, goal - km).toFixed(1)} km ｜ あと${left}日</div>
+    </div>
+
+    <div class="card">
+      <h2>${I.chart}<span class="grow">今週の走行距離</span><span class="muted" style="font-size:13px;font-weight:400">合計 ${weekTotal.toFixed(1)} km</span></h2>
+      ${barChart(week, labels, dayTarget)}
+    </div>
+
+    <div class="card">
+      <h2>${I.line}トレーニングペース分析</h2>
+      <div class="sub" style="margin:-6px 0 8px">直近${last7.length}回の平均 ${fmtPace(avgPace)}${goalPace ? `<span style="color:var(--green)">（点線＝目標 ${fmtPace(goalPace)}）</span>` : ""}</div>
+      ${paceChart(last7, goalPace)}
+    </div>
+
+    <button class="btn" onclick="addRun()" style="margin-bottom:12px">＋ 練習を記録する</button>
+
+    <div class="card">
+      <h2>${I.shoe}最近の練習</h2>
+      ${recent.length ? recent.map((r) => `
+        <div class="list-item">
+          <div class="grow">
+            <div>${jpDate(r.date)}${r.stravaId ? '<span class="badge-strava">Strava</span>' : ""}</div>
+            ${r.title ? `<div class="sub">${esc(r.title)}</div>` : ""}
+            <div class="sub">${fmtTime(r.sec)} ・ ${fmtPace(r.sec / r.km)}</div>
+          </div>
+          <div style="font-weight:700">${Number(r.km).toFixed(1)} km</div>
+          <button class="del" onclick="delRun('${r.id}')" title="削除">×</button>
+        </div>`).join("") : `<div class="empty">まだ練習の記録がありません</div>`}
+    </div>
+  `;
+}
+
+/* ---------- 大会 ---------- */
+function renderRace() {
+  const r = state.race;
+  const goalSec = parseTime(r.goal);
+  $("#race").innerHTML = `
+    <div class="top center"><h1>${esc(r.name || "大会")} 準備</h1></div>
+
+    <div class="card">
+      <h2>${I.cal}<span class="grow">大会当日の詳細</span><button class="edit-btn" onclick="editRace()">編集</button></h2>
+      <div class="row">${I.cal}日付: ${jpDate(r.date)}</div>
+      <div class="row">${I.pin}場所: ${esc(r.place || "-")}</div>
+      <div class="row">${I.clock}集合時間: ${esc(r.gather || "-")}</div>
+      <div class="row">${I.timer}出走時間: ${esc(r.start || "-")}</div>
+    </div>
+
+    <div class="card">
+      <h2>${I.target}<span class="grow">目標</span><button class="edit-btn" onclick="editRace()">編集</button></h2>
+      <div class="goal-grid">
+        <div><div class="k">距離</div><div class="v">${distLabel(Number(r.dist))}</div></div>
+        <div><div class="k">目標タイム</div><div class="v">${goalSec ? fmtTime(goalSec) : "-"}</div></div>
+        <div><div class="k">目標ペース</div><div class="v">${goalSec ? fmtPace(goalSec / r.dist) : "-"}</div></div>
+      </div>
+    </div>
+
+    <div class="card link" onclick="go('check')">
+      <h2>${I.bag}<span class="grow">持ち物チェック</span><span class="chev">›</span></h2>
+      <div style="font-size:14px">${state.checklist.filter((c) => c.done).length} / ${state.checklist.length} 項目完了</div>
+    </div>
+  `;
+}
+
+/* ---------- 持ち物 ---------- */
+function renderCheck() {
+  const done = state.checklist.filter((c) => c.done).length, total = state.checklist.length;
+  $("#check").innerHTML = `
+    <div class="top center"><h1>持ち物チェックリスト</h1></div>
+    <div class="card">
+      <h2>${I.bag}<span class="grow">${done} / ${total} 項目完了</span></h2>
+      <div class="bar" style="margin:-4px 0 10px"><div style="width:${total ? (done / total) * 100 : 0}%"></div></div>
+      ${state.checklist.length ? state.checklist.map((c) => `
+        <div class="check ${c.done ? "done" : ""}" onclick="toggleItem('${c.id}')">
+          <div class="box">${c.done ? "✓" : ""}</div>
+          <div class="grow txt">${esc(c.text)}</div>
+          <button class="del" onclick="event.stopPropagation();delItem('${c.id}')" title="削除">×</button>
+        </div>`).join("") : `<div class="empty">持ち物を追加しましょう</div>`}
+      <div class="add-row">
+        <input id="newItem" placeholder="持ち物を追加（例：日焼け止め）" onkeydown="if(event.key==='Enter')addItem()">
+        <button class="btn-sm" onclick="addItem()">追加</button>
+      </div>
+    </div>
+    <button class="btn ghost" onclick="uncheckAll()">チェックをすべて外す</button>
+  `;
+}
+
+/* ---------- 記録 ---------- */
+function renderRecords() {
+  const best = (test) => {
+    const times = state.records.filter((r) => test(Number(r.dist))).map((r) => parseTime(r.time)).filter(Boolean);
+    return times.length ? fmtTime(Math.min(...times)) : "-";
+  };
+  const recs = [...state.records].sort((a, b) => b.date.localeCompare(a.date));
+  $("#records").innerHTML = `
+    <div class="top center"><h1>これまでの大会記録</h1></div>
+    <div class="section-title">🏆 自己ベスト</div>
+    <div class="pb-grid" style="margin-bottom:14px">
+      <div class="pb"><div class="k">フル</div><div class="v">${best((d) => Math.abs(d - 42.195) < 0.01)}</div></div>
+      <div class="pb"><div class="k">ハーフ</div><div class="v">${best((d) => Math.abs(d - 21.0975) < 0.01)}</div></div>
+      <div class="pb"><div class="k">10K</div><div class="v">${best((d) => d === 10)}</div></div>
+    </div>
+
+    ${recs.map((r) => {
+      const sec = parseTime(r.time);
+      return `<div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="tag">大会</span>
+          <button class="del" onclick="delRecord('${r.id}')" title="削除">×</button>
+        </div>
+        <div class="rec-name">${esc(r.name)}</div>
+        <div class="sub">${jpDate(r.date)}</div>
+        <div class="rec-row"><span>${distLabel(Number(r.dist))} (${Number(r.dist)} km)</span><span>タイム: <b>${sec ? fmtTime(sec) : esc(r.time)}</b></span></div>
+        <div class="rec-row muted"><span>平均ペース: ${sec ? fmtPace(sec / r.dist) : "-"}</span><span>🏅 完走</span></div>
+      </div>`;
+    }).join("") || `<div class="card empty">まだ大会の記録がありません</div>`}
+
+    <button class="btn" onclick="addRecord()" style="margin-bottom:24px">＋ 大会の記録を追加する</button>
+    <button class="btn ghost" onclick="resetAll()">すべてのデータを消して最初からにする</button>
+  `;
+}
+
+/* ---------- 入力シート ---------- */
+function openSheet(title, body, onSave) {
+  $("#sheetTitle").textContent = title;
+  $("#sheetBody").innerHTML = body;
+  $("#sheetErr").textContent = "";
+  $("#sheet").classList.add("open");
+  $("#sheetSave").onclick = () => {
+    const err = onSave();
+    if (err) { $("#sheetErr").textContent = err; return; }
+    closeSheet(); save(); render();
+  };
+}
+function closeSheet() { $("#sheet").classList.remove("open"); }
+const val = (id) => document.getElementById(id).value.trim();
+
+const DIST_OPTIONS = [["42.195", "フルマラソン (42.195 km)"], ["21.0975", "ハーフマラソン (21.0975 km)"], ["10", "10 km"], ["5", "5 km"]];
+const distSelect = (id, cur) => {
+  const known = DIST_OPTIONS.some(([v]) => Number(v) === Number(cur));
+  return `<select id="${id}" onchange="document.getElementById('${id}Other').style.display=this.value==='other'?'block':'none'">
+      ${DIST_OPTIONS.map(([v, l]) => `<option value="${v}" ${Number(v) === Number(cur) ? "selected" : ""}>${l}</option>`).join("")}
+      <option value="other" ${!known ? "selected" : ""}>その他（km を入力）</option>
+    </select>
+    <input id="${id}Other" type="number" step="0.1" min="0" placeholder="距離 (km)" value="${!known ? cur : ""}" style="margin-top:8px;display:${!known ? "block" : "none"}">`;
+};
+const readDist = (id) => { const v = val(id); return v === "other" ? Number(val(id + "Other")) : Number(v); };
+
+function addRun() {
+  openSheet("練習を記録する", `
+    <div class="field"><label>日付</label><input id="fDate" type="date" value="${ymd(today0())}"></div>
+    <div class="two">
+      <div class="field"><label>距離 (km)</label><input id="fKm" type="number" step="0.1" min="0" inputmode="decimal" placeholder="例：10"></div>
+      <div class="field"><label>タイム（分:秒 か 時:分:秒）</label><input id="fTime" placeholder="例：55:30" inputmode="numeric"></div>
+    </div>`, () => {
+    const km = Number(val("fKm")), sec = parseTime(val("fTime")), date = val("fDate");
+    if (!date) return "日付を入れてください";
+    if (!km || km <= 0) return "距離を数字で入れてください";
+    if (!sec) return "タイムを「55:30」のように入れてください";
+    state.runs.push({ id: uid(), date, km, sec });
+  });
+}
+function delRun(id) {
+  if (!confirm("この練習の記録を削除しますか？")) return;
+  const run = state.runs.find((r) => r.id === id);
+  // Stravaから取り込んだ練習は、次の同期で戻ってこないように覚えておく
+  if (run && run.stravaId) state.strava.ignored.push(run.stravaId);
+  state.runs = state.runs.filter((r) => r.id !== id); save(); render();
+}
+
+function editRace() {
+  const r = state.race;
+  openSheet("大会の情報", `
+    <div class="field"><label>大会名</label><input id="fName" value="${esc(r.name)}" placeholder="例：東京マラソン 2027"></div>
+    <div class="field"><label>日付</label><input id="fDate" type="date" value="${esc(r.date)}"></div>
+    <div class="field"><label>場所</label><input id="fPlace" value="${esc(r.place)}" placeholder="例：東京都庁〜東京駅"></div>
+    <div class="two">
+      <div class="field"><label>集合時間</label><input id="fGather" type="time" value="${esc(r.gather)}"></div>
+      <div class="field"><label>出走時間</label><input id="fStart" type="time" value="${esc(r.start)}"></div>
+    </div>
+    <div class="field"><label>距離</label>${distSelect("fDist", r.dist)}</div>
+    <div class="two">
+      <div class="field"><label>目標タイム</label><input id="fGoal" value="${esc(r.goal)}" placeholder="例：3:55:00"></div>
+      <div class="field"><label>今の状態</label><input id="fCond" value="${esc(r.condition)}" placeholder="例：好調！"></div>
+    </div>`, () => {
+    const dist = readDist("fDist");
+    if (!val("fName")) return "大会名を入れてください";
+    if (!dist || dist <= 0) return "距離を入れてください";
+    if (val("fGoal") && !parseTime(val("fGoal"))) return "目標タイムを「3:55:00」のように入れてください";
+    state.race = { name: val("fName"), date: val("fDate"), place: val("fPlace"), gather: val("fGather"), start: val("fStart"), dist, goal: val("fGoal"), condition: val("fCond") };
+  });
+}
+
+function editGoal() {
+  openSheet("今月の目標距離", `
+    <div class="field"><label>目標 (km)</label><input id="fGoalKm" type="number" min="1" step="1" value="${state.goalKm}"></div>`, () => {
+    const g = Number(val("fGoalKm"));
+    if (!g || g <= 0) return "目標を数字で入れてください";
+    state.goalKm = g;
+  });
+}
+
+function editName() {
+  openSheet("あなたの呼び名", `
+    <div class="field"><label>名前</label><input id="fName" value="${esc(state.name)}" placeholder="例：ランナー"></div>`, () => {
+    state.name = val("fName") || "ランナー";
+  });
+}
+
+function toggleItem(id) { const c = state.checklist.find((x) => x.id === id); if (c) c.done = !c.done; save(); render(); }
+function delItem(id) { state.checklist = state.checklist.filter((x) => x.id !== id); save(); render(); }
+function addItem() {
+  const text = val("newItem"); if (!text) return;
+  state.checklist.push({ id: uid(), text, done: false }); save(); render();
+  document.getElementById("newItem").focus();
+}
+function uncheckAll() { state.checklist.forEach((c) => (c.done = false)); save(); render(); }
+
+function addRecord() {
+  openSheet("大会の記録を追加", `
+    <div class="field"><label>大会名</label><input id="fName" placeholder="例：横浜マラソン 2025"></div>
+    <div class="field"><label>日付</label><input id="fDate" type="date" value="${ymd(today0())}"></div>
+    <div class="field"><label>距離</label>${distSelect("fDist", 42.195)}</div>
+    <div class="field"><label>タイム</label><input id="fTime" placeholder="例：3:58:12"></div>`, () => {
+    const dist = readDist("fDist"), time = val("fTime");
+    if (!val("fName")) return "大会名を入れてください";
+    if (!dist || dist <= 0) return "距離を入れてください";
+    if (!parseTime(time)) return "タイムを「3:58:12」のように入れてください";
+    state.records.push({ id: uid(), name: val("fName"), date: val("fDate"), dist, time });
+  });
+}
+function delRecord(id) {
+  if (!confirm("この大会の記録を削除しますか？")) return;
+  state.records = state.records.filter((r) => r.id !== id); save(); render();
+}
+
+function resetAll() {
+  if (!confirm("練習・大会・記録のデータをすべて消して、空の状態から始めますか？（元に戻せません）")) return;
+  state = emptyData();
+  save(); render(); go("home");
+}
+
+/* =========================================================
+   Strava 連携
+   ・Client ID / Client Secret は、このブラウザの中だけに保存されます
+     （GitHub に公開されるこのファイルには書き込みません）
+   ・Strava は 2027年6月ごろ API のアドレスを変える予定です。
+     そのときは下の STRAVA_API を新しいアドレスに書き換えてください。
+   ========================================================= */
+const STRAVA_API = "https://www.strava.com/api/v3";
+const STRAVA_OAUTH = "https://www.strava.com/oauth";
+let syncing = false;
+let stravaMsg = "";
+
+const isFile = () => location.protocol === "file:";
+const redirectUri = () => location.origin + location.pathname;
+
+function fmtDateTime(ms) {
+  const d = new Date(ms);
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function stravaCard() {
+  const s = state.strava;
+  const configured = s.clientId && s.clientSecret;
+  const connected = !!s.refreshToken;
+  let body;
+  if (isFile()) {
+    body = `<div class="sub">Strava連携は、GitHub Pagesで公開したアプリから使えます（パソコンでファイルを直接開いているときは使えません）。</div>`;
+  } else if (!configured) {
+    body = `<div class="sub">Stravaの「APIアプリ」の番号を設定すると、Stravaのランニング記録を自動で取り込めます。</div>
+      <button class="btn strava" onclick="stravaSettings()">連携の設定をする</button>`;
+  } else if (!connected) {
+    body = `<div class="sub">設定は完了しています。下のボタンを押すとStravaの画面に移動するので、「許可する」を押してください。</div>
+      <button class="btn strava" onclick="stravaConnect()">Stravaと接続する</button>
+      <div class="btn-row"><button class="edit-btn" onclick="stravaSettings()">番号を変更する</button></div>`;
+  } else {
+    body = `<div class="row">接続中：<b>${esc(s.athlete || "Stravaアカウント")}</b></div>
+      <div class="sub">最後に同期：${s.lastSync ? fmtDateTime(s.lastSync) : "まだ同期していません"}</div>
+      <button class="btn strava" onclick="stravaSync()" ${syncing ? "disabled" : ""}>${syncing ? "同期中…" : "今すぐ同期する"}</button>
+      <div class="btn-row"><button class="edit-btn" onclick="stravaDisconnect()">接続を解除する</button></div>`;
+  }
+  return `<div class="card">
+    <h2><span style="color:#fc4c02;font-weight:800">Strava</span><span class="grow">連携</span></h2>
+    ${body}
+    ${stravaMsg ? `<div class="msg">${esc(stravaMsg)}</div>` : ""}
+  </div>`;
+}
+
+function stravaSettings() {
+  const s = state.strava;
+  openSheet("Strava連携の設定", `
+    <div class="note">
+      Stravaの「My API Application」の画面にある番号を貼り付けてください。<br>
+      その画面の <b>Authorization Callback Domain</b> には、次の文字を入れておいてください：<br>
+      <b>${esc(location.hostname)}</b>
+    </div>
+    <div class="field"><label>Client ID（数字）</label><input id="fCid" value="${esc(s.clientId)}" inputmode="numeric" autocomplete="off"></div>
+    <div class="field"><label>Client Secret（英数字の長い文字）</label><input id="fSec" type="password" value="${esc(s.clientSecret)}" autocomplete="off"></div>
+    <div class="note">この番号は、このブラウザの中だけに保存されます。GitHubには公開されません。</div>`, () => {
+    const cid = val("fCid"), sec = val("fSec");
+    if (!/^\d+$/.test(cid)) return "Client ID は数字だけを入れてください";
+    if (sec.length < 20) return "Client Secret が短すぎます。もう一度コピーしてください";
+    if (cid !== s.clientId || sec !== s.clientSecret) { s.accessToken = ""; s.refreshToken = ""; s.expiresAt = 0; }
+    s.clientId = cid; s.clientSecret = sec;
+    stravaMsg = "";
+  });
+}
+
+function stravaConnect() {
+  const s = state.strava;
+  const st = uid();
+  try { sessionStorage.setItem("strava-state", st); } catch (e) {}
+  const q = new URLSearchParams({
+    client_id: s.clientId,
+    response_type: "code",
+    redirect_uri: redirectUri(),
+    approval_prompt: "auto",
+    scope: "read,activity:read_all",
+    state: st,
+  });
+  location.href = `${STRAVA_OAUTH}/authorize?${q}`;
+}
+
+// Stravaの「許可する」から戻ってきたときの処理
+async function handleStravaReturn() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("code") && !q.has("error")) return false;
+  history.replaceState(null, "", location.pathname);
+  let saved = null;
+  try { saved = sessionStorage.getItem("strava-state"); sessionStorage.removeItem("strava-state"); } catch (e) {}
+  if (q.get("error")) { stravaMsg = "Stravaとの接続がキャンセルされました。"; return true; }
+  if (saved && q.get("state") !== saved) { stravaMsg = "接続できませんでした。もう一度お試しください。"; return true; }
+  if (!(q.get("scope") || "").includes("activity:read")) {
+    stravaMsg = "Stravaの画面で「アクティビティを見る」のチェックを入れたまま、もう一度接続してください。";
+    return true;
+  }
+  const s = state.strava;
+  try {
+    const r = await fetch(`${STRAVA_OAUTH}/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: s.clientId, client_secret: s.clientSecret, code: q.get("code"), grant_type: "authorization_code" }),
+    });
+    if (!r.ok) throw new Error("token");
+    const j = await r.json();
+    s.accessToken = j.access_token; s.refreshToken = j.refresh_token; s.expiresAt = j.expires_at;
+    s.athlete = j.athlete ? `${j.athlete.firstname || ""} ${j.athlete.lastname || ""}`.trim() : "";
+    save();
+    stravaMsg = "Stravaと接続しました！";
+  } catch (e) {
+    stravaMsg = "接続できませんでした。Client ID と Client Secret が正しいか確認してください。";
+  }
+  return true;
+}
+
+async function stravaToken() {
+  const s = state.strava;
+  if (s.accessToken && s.expiresAt * 1000 > Date.now() + 60000) return s.accessToken;
+  const r = await fetch(`${STRAVA_OAUTH}/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: s.clientId, client_secret: s.clientSecret, grant_type: "refresh_token", refresh_token: s.refreshToken }),
+  });
+  if (!r.ok) throw new Error("token");
+  const j = await r.json();
+  s.accessToken = j.access_token; s.refreshToken = j.refresh_token; s.expiresAt = j.expires_at;
+  save();
+  return s.accessToken;
+}
+
+async function stravaSync() {
+  const s = state.strava;
+  if (syncing || !s.refreshToken) return;
+  syncing = true; stravaMsg = "Stravaから記録を読み込んでいます…"; render();
+  try {
+    const token = await stravaToken();
+    // 初回は去年の1月1日から、2回目以降は前回の3日前から読み込む
+    const after = s.lastSync
+      ? Math.floor(s.lastSync / 1000) - 3 * 86400
+      : Math.floor(new Date(new Date().getFullYear() - 1, 0, 1).getTime() / 1000);
+    let page = 1, added = 0;
+    while (page <= 20) {
+      const r = await fetch(`${STRAVA_API}/athlete/activities?after=${after}&per_page=100&page=${page}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (r.status === 429) throw new Error("rate");
+      if (r.status === 401) throw new Error("token");
+      if (!r.ok) throw new Error("api");
+      const list = await r.json();
+      for (const a of list) {
+        const type = a.sport_type || a.type || "";
+        if (!/Run/.test(type) || !a.distance) continue; // ランニング（トレイル・ルームランナー含む）だけ
+        const sid = String(a.id);
+        if (s.ignored.includes(sid)) continue;
+        const run = {
+          date: String(a.start_date_local).slice(0, 10),
+          km: Math.round(a.distance / 10) / 100,
+          sec: a.moving_time || a.elapsed_time,
+          title: a.name || "",
+          stravaId: sid,
+        };
+        const old = state.runs.find((x) => x.stravaId === sid);
+        if (old) Object.assign(old, run);
+        else { state.runs.push({ id: uid(), ...run }); added++; }
+      }
+      if (list.length < 100) break;
+      page++;
+    }
+    s.lastSync = Date.now();
+    save();
+    stravaMsg = added ? `${added}件のランニングを取り込みました！` : "新しいランニングはありませんでした。";
+  } catch (e) {
+    if (e.message === "rate") stravaMsg = "Stravaへのアクセスが多すぎます。15分ほど待ってからもう一度お試しください。";
+    else if (e.message === "token") {
+      s.accessToken = ""; s.refreshToken = ""; save();
+      stravaMsg = "Stravaとの接続が切れました。もう一度「Stravaと接続する」を押してください。";
+    } else stravaMsg = "同期できませんでした。インターネットにつながっているか確認して、もう一度お試しください。";
+  }
+  syncing = false;
+  render();
+}
+
+async function stravaDisconnect() {
+  if (!confirm("Stravaとの接続を解除しますか？（取り込んだ練習記録は残ります）")) return;
+  const s = state.strava;
+  try {
+    if (s.accessToken) await fetch(`${STRAVA_OAUTH}/deauthorize`, { method: "POST", headers: { Authorization: `Bearer ${s.accessToken}` } });
+  } catch (e) {}
+  s.accessToken = ""; s.refreshToken = ""; s.expiresAt = 0; s.athlete = "";
+  stravaMsg = "接続を解除しました。";
+  save(); render();
+}
+
+/* ---------- 表示 ---------- */
+function render() {
+  renderHome(); renderTrain(); renderRace(); renderCheck(); renderRecords(); renderNav();
+}
+render();
+
+// 起動時：Stravaから戻ってきた直後なら接続を完了し、接続中なら自動で同期する
+(async () => {
+  const returned = await handleStravaReturn();
+  if (returned) go("train");
+  const s = state.strava;
+  if (s.refreshToken && (returned || Date.now() - s.lastSync > 10 * 60 * 1000)) stravaSync();
+  else render();
+})();
+</script>
+</body>
+</html>
